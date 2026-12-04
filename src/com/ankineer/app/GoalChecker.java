@@ -355,8 +355,8 @@ final class GoalChecker {
         r.cards = Math.max(0, rc);
         // minutes: those from AnkiDroid's history (fallback: Ankineer timer if never read today)
         r.minutes = rm >= 0 ? rm : (int) (Prefs.studyMsToday(c) / 60000L);
-        r.goalCards = Prefs.dailyCards(c);
-        r.goalMinutes = Prefs.dailyMinutes(c);
+        r.goalCards = Prefs.effectiveDailyCards(c);
+        r.goalMinutes = Prefs.effectiveDailyMinutes(c);
         r.dueRequired = Prefs.dueRequired(c);
         r.dueSufficient = Prefs.dueSufficient(c);
         r.due = Prefs.dueToday(c);

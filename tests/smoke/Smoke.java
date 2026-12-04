@@ -462,6 +462,11 @@ public class Smoke {
         scenario = "default settings";
         Hooks.reset();
         MainActivity a = openApp(null);
+        check(!Prefs.eveningLock(a), "2nd evening lock should be off by default");
+        check(Prefs.eveningLockHour(a) == 19, "default evening lock hour should be 19");
+        Prefs.setEveningLock(a, true);
+        check(Prefs.eveningLock(a), "2nd evening lock can't be turned on");
+        Prefs.setEveningLock(a, false);
         check(!Prefs.dueSufficient(a), "“unlock as soon as due cards are done” should be off by default for RWKV");
         check(Prefs.autoArm(a), "automatic start not on by default");
         Prefs.setDueSufficient(a, true);

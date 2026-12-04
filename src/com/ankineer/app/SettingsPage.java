@@ -16,9 +16,9 @@ import android.widget.Toast;
 final class SettingsPage implements MainActivity.Page {
     private final MainActivity a;
     private final View root;
-    private EditText cardsEt, minutesEt;
+    private EditText cardsEt, minutesEt, eveningHourEt;
     private TextView savedTv, wlTv;
-    private Switch swDueSufficient, swDueRequired, swDark, swWidget, swStrict, swRem, swRemDue, swRemGoal, swRemQuote, swRemWeek, swAuto, swCelebrate;
+    private Switch swEveningLock, swDueSufficient, swDueRequired, swDark, swWidget, swStrict, swRem, swRemDue, swRemGoal, swRemQuote, swRemWeek, swAuto, swCelebrate;
     private EditText qFromEt, qToEt;
     private TextView remInfo;
     private Button[] styleBtn = new Button[4];
@@ -67,6 +67,25 @@ final class SettingsPage implements MainActivity.Page {
                 if (id == EditorInfo.IME_ACTION_DONE) { saveGoal(); return true; }
                 return false;
             }
+        });
+
+        // ---- 2nd evening lock
+        a.section(col, L.t("Double session (matin + soir)", "Double session (morning + evening)"));
+        LinearLayout ev = Ui.card(a);
+        swEveningLock = a.makeSwitch(L.t("2e verrouillage le soir (objectif ×2)", "2nd evening lock (goal ×2)"));
+        ev.addView(swEveningLock);
+        ev.addView(Ui.text(a, L.t("Heure du 2e verrouillage (12 à 23 h)", "2nd lock hour (12 to 23)"), 14, Ui.TEXT, true), Ui.topMargin(a, 12));
+        eveningHourEt = a.numberField("19");
+        ev.addView(eveningHourEt, Ui.topMargin(a, 6));
+        Button evSave = Ui.button(a, L.t("Enregistrer l'heure du soir", "Save evening hour"), false);
+        ev.addView(evSave);
+        a.note(ev, L.t("Si activé, l'objectif du jour double automatiquement à partir de cette heure (ex. 15 cartes le matin + 15 cartes le soir = 30 au total). "
+                        + "Si le double est déjà atteint avant cette heure, rien ne se rebloque le soir.",
+                "When enabled, today's goal automatically doubles from this hour (e.g. 15 cards in the morning + 15 in the evening = 30 total). "
+                        + "If you already reached double earlier, nothing re-locks in the evening."));
+        col.addView(ev);
+        evSave.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { saveEveningHour(); }
         });
 
         // ---- due cards
@@ -229,6 +248,14 @@ final class SettingsPage implements MainActivity.Page {
                 a.runCheck();
             }
         });
+        swEveningLock.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override public void onCheckedChanged(CompoundButton b, boolean on) {
+                if (binding) return;
+                if (!on && !Prefs.isEditable(a)) { refuse(b, true); return; }
+                Prefs.setEveningLock(a, on);
+                a.runCheck();
+            }
+        });
         swDueRequired.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override public void onCheckedChanged(CompoundButton b, boolean on) {
                 if (binding) return;
@@ -381,6 +408,21 @@ final class SettingsPage implements MainActivity.Page {
         a.runCheck();
     }
 
+    private void saveEveningHour() {
+        int curH = Prefs.eveningLockHour(a);
+        int h = Math.max(12, Math.min(23, parse(eveningHourEt, curH)));
+        if (!Prefs.isEditable(a) && h > curH) {
+            eveningHourEt.setText(String.valueOf(curH));
+            Toast.makeText(a, L.t("Pendant le verrou, impossible de repousser l'heure du soir.", "While locked, you cannot delay the evening hour."), Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Prefs.setEveningLockHour(a, h);
+        eveningHourEt.setText(String.valueOf(Prefs.eveningLockHour(a)));
+        eveningHourEt.clearFocus();
+        Toast.makeText(a, L.t("✓ 2e verrouillage réglé à ", "✓ 2nd lock set to ") + Prefs.eveningLockHour(a) + "h", Toast.LENGTH_SHORT).show();
+        a.runCheck();
+    }
+
     private static int parse(EditText e, int fallback) {
         try {
             return Integer.parseInt(e.getText().toString().trim());
@@ -398,6 +440,8 @@ final class SettingsPage implements MainActivity.Page {
         binding = true;
         if (!cardsEt.hasFocus()) cardsEt.setText(String.valueOf(Prefs.dailyCards(a)));
         if (!minutesEt.hasFocus()) minutesEt.setText(String.valueOf(Prefs.dailyMinutes(a)));
+        if (!eveningHourEt.hasFocus()) eveningHourEt.setText(String.valueOf(Prefs.eveningLockHour(a)));
+        swEveningLock.setChecked(Prefs.eveningLock(a));
         a.styleGoalMode(modeBtn);
         swDueSufficient.setChecked(Prefs.dueSufficient(a));
         swDueRequired.setChecked(Prefs.dueRequired(a));

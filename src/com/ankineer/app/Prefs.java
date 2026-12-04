@@ -95,6 +95,20 @@ final class Prefs {
     static void setDailyCards(Context c, int n) { sp(c).edit().putInt("dailyCards", Math.max(MIN_DAILY_CARDS, n)).apply(); }
     static int dailyMinutes(Context c) { return Math.max(MIN_DAILY_MINUTES, sp(c).getInt("dailyMinutes", MIN_DAILY_MINUTES)); }
     static void setDailyMinutes(Context c, int n) { sp(c).edit().putInt("dailyMinutes", Math.max(MIN_DAILY_MINUTES, n)).apply(); }
+    /** Optional 2nd evening lock: doubles the daily goal from eveningLockHour until DAY_CUTOFF_HOUR. */
+    static boolean eveningLock(Context c) { return sp(c).getBoolean("eveningLock", false); }
+    static void setEveningLock(Context c, boolean on) { sp(c).edit().putBoolean("eveningLock", on).apply(); }
+    static int eveningLockHour(Context c) { return Math.max(12, Math.min(23, sp(c).getInt("eveningLockHour", 19))); }
+    static void setEveningLockHour(Context c, int h) { sp(c).edit().putInt("eveningLockHour", Math.max(12, Math.min(23, h))).apply(); }
+    static boolean eveningActive(Context c) {
+        if (!eveningLock(c)) return false;
+        java.util.Calendar cal = java.util.Calendar.getInstance();
+        cal.setTimeInMillis(Clock.now());
+        int h = cal.get(java.util.Calendar.HOUR_OF_DAY);
+        return h >= eveningLockHour(c) || h < DAY_CUTOFF_HOUR;
+    }
+    static int effectiveDailyCards(Context c) { return eveningActive(c) ? dailyCards(c) * 2 : dailyCards(c); }
+    static int effectiveDailyMinutes(Context c) { return eveningActive(c) ? dailyMinutes(c) * 2 : dailyMinutes(c); }
     /** Setting (off by default for RWKV-Instant): "0 due cards" is enough to unlock, even if the card/minute thresholds aren't reached. */
     static boolean dueSufficient(Context c) { return sp(c).getBoolean("dueSufficient", false); }
     static void setDueSufficient(Context c, boolean on) { sp(c).edit().putBoolean("dueSufficient", on).apply(); }
@@ -122,7 +136,7 @@ final class Prefs {
     /** Identifies the current goal: making it stricter cancels an already recorded "goal reached". */
     static String goalSignature(Context c) {
         String mode = GOAL_BOTH.equals(goalMode(c)) ? "d3:" : "d4:" + goalMode(c) + ":";      // "both" keeps the v1 signature
-        return mode + dailyCards(c) + ":" + dailyMinutes(c) + ":" + (dueRequired(c) ? 1 : 0) + ":" + (dueSufficient(c) ? 1 : 0);
+        return mode + effectiveDailyCards(c) + ":" + effectiveDailyMinutes(c) + ":" + (dueRequired(c) ? 1 : 0) + ":" + (dueSufficient(c) ? 1 : 0);
     }
 
     // ---- Session: one-off goal (cards, minutes or a whole deck) on all decks or one deck, locks until it ends ----
